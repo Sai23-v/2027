@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>New Year on the Hill</title>
+<meta name="claude:search" content="An animated 3D New Year 2027 story that can be dragged to look around. A boy and a girl walk up a hill above a lit town, sit and talk, watch fireworks write wishes in the sky, then open a letter.">
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Noto+Sans+Telugu:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:dark;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{margin:0;height:100%;background:#0b1233;overflow:hidden;font-family:Kalam,cursive}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#say{position:fixed;left:0;top:0;transform:translate(-50%,-100%);background:#fff6e3;color:#3a2440;padding:6px 14px;border-radius:16px;max-width:70vw;width:max-content;display:none;pointer-events:none}
+button{position:fixed;font:700 16px Kalam,cursive;border:0;border-radius:24px;padding:8px 18px;background:#ffd58a;color:#2a1838;cursor:pointer}
+#again{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+#open{left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));display:none}
+#letter{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,380px);max-height:80vh;overflow:auto;box-sizing:border-box;background:#fff6e3;color:#3a2440;padding:22px 26px;border-radius:6px;font-size:18px;line-height:1.6;box-shadow:0 0 60px #ffb45e88;display:none}
+#letter button{position:static}
+#letter p{opacity:0;animation:in 1s forwards}
+#letter p:nth-child(2){animation-delay:1.2s}#letter p:nth-child(3){animation-delay:3.5s}#letter p:nth-child(4){animation-delay:5.8s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#start{left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;padding:14px 30px;box-shadow:0 0 40px #ffd58a88;z-index:2}
+#mute{right:14px;top:calc(14px + env(safe-area-inset-top,0px))}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D scene of a couple on a hill watching New Year fireworks. Drag to look around."></canvas>
+<div id="say"></div>
+<button id="start">Tap to begin ✨</button>
+<button id="mute">Sound on</button>
+<button id="open">Reveal the surprise 🎁</button>
+<button id="again">Watch again</button>
+<div id="letter">
+<p id="to">My dear,</p>
+<p>Tonight the sky said it loudly, so I’ll say it softly: thank you for walking up this hill with me.</p>
+<p>In 2027, may your worries be small, your laughs be long, and your dreams a little closer every day.</p>
+<p>Happy New Year. ✨<span id="from"></span></p>
+<button id="close">Close</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),R=(a,b)=>a+Math.random()*(b-a),T=THREE;
+const rn=new T.WebGLRenderer({canvas:$('c'),antialias:true});rn.setPixelRatio(Math.min(devicePixelRatio,2));rn.shadowMap.enabled=true;rn.shadowMap.type=T.PCFSoftShadowMap;
+function tex(w,h,draw){const o=document.createElement('canvas');o.width=w;o.height=h;draw(o.getContext('2d'));return new T.CanvasTexture(o)}
+const glow=tex(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.35,'#fffc');q.addColorStop(1,'#fff0');g.fillStyle=q;g.fillRect(0,0,64,64)});
+function halo(x,y,z,size,color){const o=new T.Sprite(new T.SpriteMaterial({map:glow,color,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false,fog:false}));o.position.set(x,y,z);o.scale.set(size,size,1);sc.add(o)}
+const sc=new T.Scene();sc.background=tex(2,512,g=>{const q=g.createLinearGradient(0,0,0,512);[[0,'#050a24'],[.45,'#1d2260'],[.72,'#6a3f7c'],[1,'#d9797a']].forEach(c=>q.addColorStop(...c));g.fillStyle=q;g.fillRect(0,0,2,512)});sc.fog=new T.Fog('#2b2458',35,120);
+const cam=new T.PerspectiveCamera(50,1,.1,400);
+sc.add(new T.HemisphereLight('#8fa0ff','#2a1c30',.65));
+const sun=new T.DirectionalLight('#cfd8ff',.8);sun.position.set(8,14,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14});sc.add(sun);
+const flash=new T.PointLight('#fff',0,60);flash.position.set(0,10,-8);sc.add(flash);
+const lamp=new T.PointLight('#ffb45e',1.2,9);lamp.position.set(2.4,2.6,0);sc.add(lamp);
+const M=c=>new T.MeshStandardMaterial({color:c,roughness:.8}),B=c=>new T.MeshBasicMaterial({color:c,fog:false});
+function add(g,m,x=0,y=0,z=0,par=sc){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;par.add(o);return o}
+const box=(a,b,c)=>new T.BoxGeometry(a,b,c),ball=r=>new T.SphereGeometry(r,20,16),cyl=(a,b,h)=>new T.CylinderGeometry(a,b,h,12);
+const hill=add(new T.SphereGeometry(40,96,64),M('#1f4a3c'),0,-40,0);hill.receiveShadow=true;hill.castShadow=false;
+add(box(300,1,300),M('#0d1030'),0,-14,0);
+const wm=B('#ffc86b'),hm=['#2b2f66','#3a2d5c','#23395b'].map(M),win=box(.35,.45,.05);
+for(let i=0;i<110;i++){const x=R(-60,60),z=R(-75,-28),h=R(2,7),w=R(2,3.5);
+ add(box(w,h,w),hm[i%3],x,-13.5+h/2,z);add(new T.ConeGeometry(w*.75,1.4,4),hm[(i+1)%3],x,-12.8+h,z).rotation.y=Math.PI/4;
+ for(let y=1;y<h-.3;y+=1.2)for(const d of[-.5,.5])if(Math.random()<.6)add(win,wm,x+d,-13.5+y,z+w/2+.03)}
+for(const [x,z,s] of[[-9,-4,1.3],[-7,-7,1],[8,-3,1.5],[10,1,1]]){add(cyl(.15,.25,1.6),M('#4a3028'),x,.2,z);for(let i=0;i<3;i++)add(new T.ConeGeometry((1.3-i*.3)*s,1.5*s,9),M('#163d35'),x,1.2+i*.8*s,z)}
+add(box(2.4,.12,.7),M('#8a5a3c'),0,.55,0);for(const x of[-1,1])add(box(.12,.6,.6),M('#4a3028'),x,.25,0);
+add(cyl(.05,.07,2.8),M('#222'),2.4,1.3,0);add(ball(.18),B('#ffd58a'),2.4,2.75,0);
+add(ball(3),B('#ffefc4'),34,28,-80);halo(34,28,-79,18,'#ffe2b0');halo(2.4,2.75,0,2.2,'#ffb45e');
+function pts(a,size,color){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));const p=new T.Points(g,new T.PointsMaterial({size:size*1.7,color,map:glow,fog:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));p.frustumCulled=false;sc.add(p);return p}
+const st=[];for(let i=0;i<900;i++)st.push(R(-150,150),R(5,100),R(-130,-90));pts(st,.5,'#fff');
+const fl=[];for(let i=0;i<60;i++)fl.push(R(-10,10),R(.2,2.5),R(-6,3));const flies=pts(fl,.07,'#e9ff8a');
+const lan=Array.from({length:45},()=>{const o=add(cyl(.32,.22,.6),B('#ffa94d'));o.visible=false;o.userData=[R(-25,25),R(-45,-10),R(.9,2),R(0,10)];return o});
+
+function person(girl){
+ const g=new T.Group(),hips=new T.Group();g.add(hips);sc.add(g);
+ const skin=M('#e0a47e'),hair=M('#21130f'),shirt=M(girl?'#e8517a':'#2f9c95'),pant=M(girl?'#e8517a':'#2c3560');
+ add(cyl(.2,girl?.17:.23,.65),shirt,0,.35,0,hips);
+ if(girl)add(cyl(.2,.4,.45),shirt,0,-.05,0,hips);
+ const head=new T.Group();head.position.y=.92;hips.add(head);
+ add(ball(.22),skin,0,0,0,head);add(ball(.235),hair,0,.05,-.04,head);
+ if(girl)add(cyl(.17,.24,.55),hair,0,-.2,-.14,head);
+ for(const x of[-.08,.08])add(ball(.027),B('#111'),x,0,.212,head);
+ const limb=(x,y,len,r,m)=>{const p=new T.Group();p.position.set(x,y,0);hips.add(p);add(cyl(r,r*.85,len),m,0,-len/2,0,p);return p};
+ const legs=[-.12,.12].map(x=>{const t=limb(x,0,.5,.1,pant),k=new T.Group();k.position.y=-.5;t.add(k);add(cyl(.085,.07,.5),girl?skin:pant,0,-.25,0,k);add(box(.16,.1,.28),hair,0,-.5,.06,k);return[t,k]});
+ const arms=[-.29,.29].map(x=>limb(x,.62,.6,.065,shirt));
+ arms.forEach(a=>add(ball(.075),skin,0,-.64,0,a));
+ return{g,hips,head,legs,arms};
+}
+const boy=person(false),girl=person(true);
+
+let parts=[],sky=null,word=-1,next=0,yaw=0,pitch=0,drag=null,t0=0,now0=0,last=0;
+const words=['Happy New Year','2027','Health & Joy','Dream Big','♥'];
+let go=false,ac,out,said=null,note=0;
+function tone(f,len,vol,type='sine',at=0){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(vol,n+.03);g.gain.exponentialRampToValueAtTime(.001,n+len);o.connect(g).connect(out);o.start(n);o.stop(n+len)}
+function boom(){if(!ac)return;const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*6);n.buffer=b;f.type='lowpass';f.frequency.value=R(500,1800);g.gain.value=.35;n.connect(f).connect(g).connect(out);n.start()}
+const tune=[0,4,7,9,7,4,2,4,0,7,9,12,9,7,4,2];
+function music(){const k=note++,f=261.63*2**(tune[k%16]/12);tone(f,1.4,.07,'triangle');if(k%4===0)tone([130.8,110,87.3,98][(k/4)%4],2.4,.08);if(go&&performance.now()-t0<18000&&k%3===0)for(let i=0;i<3;i++)tone(4200,.05,.012,'sine',i*.09)}
+$('start').onclick=()=>{ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.connect(ac.destination);setInterval(()=>{if(!document.hidden)music()},480);go=true;$('start').style.display='none'};
+$('mute').onclick=()=>{if(!out)return;const off=out.gain.value>0;out.gain.value=off?0:1;$('mute').textContent=off?'Sound off':'Sound on'};
+function makeWord(s){
+ if(sky){sc.remove(sky);sky.geometry.dispose();sky.material.dispose()}
+ const o=document.createElement('canvas');o.width=600;o.height=120;const g=o.getContext('2d');
+ g.font="700 80px Kalam,'Noto Sans Telugu',cursive";g.font=`700 ${Math.min(80,80*570/g.measureText(s).width)}px Kalam,'Noto Sans Telugu',cursive`;g.textAlign='center';g.textBaseline='middle';g.fillText(s,300,60,580);
+ const d=g.getImageData(0,0,600,120).data,k=Math.min(.075,2*34*Math.tan(.436)*cam.aspect/620),a=[],to=[];
+ for(let y=0;y<120;y+=3)for(let x=0;x<600;x+=3)if(d[(y*600+x)*4+3]>128){to.push((x-300)*k,9+(60-y)*k,-24);a.push(R(-2,2),R(7,11),-24)}
+ sky=pts(a,k*4,new T.Color().setHSL(Math.random(),.9,.72));sky.userData=to;
+}
+function burst(){
+ const x=R(-22,22),y=R(7,18),z=R(-45,-28),a=[],v=[],col=new T.Color().setHSL(Math.random(),1,.65);
+ for(let i=0;i<150;i++){const d=new T.Vector3(R(-1,1),R(-1,1),R(-1,1)).normalize().multiplyScalar(R(5,7));a.push(x,y,z);v.push(d)}
+ boom();parts.push({p:pts(a,.35,col),v,l:1.6});flash.color.copy(col);flash.intensity=2.5;
+}
+function size(){const w=innerWidth,h=$('c').clientHeight;rn.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();word=-1}
+addEventListener('resize',size);size();
+$('c').onpointerdown=e=>{drag=[e.clientX,e.clientY];$('c').setPointerCapture(e.pointerId)};
+$('c').onpointerup=$('c').onpointercancel=()=>drag=null;
+$('c').onpointermove=e=>{if(!drag)return;yaw=Math.max(-1.4,Math.min(1.4,yaw-(e.clientX-drag[0])*.006));pitch=Math.max(-.15,Math.min(.7,pitch+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]};
+const talk=[[1,0,'Thanks for coming with me.'],[4,1,'You said it was a surprise!'],[7,0,'It is. Just a little further up.'],[10,1,'This year went so fast…'],[13,0,'What made you happiest?'],[16,1,'Small days like this one.'],[19,0,'Here we are. Look!'],[21,0,'What a beautiful view…'],[24,1,'It’s almost midnight!'],[27,0,'What’s your wish for 2027?'],[30,1,'More moments like this.'],[33,0,'Look at the sky! 3… 2… 1…']];
+const mix=(a,b,k)=>a+(b-a)*k,ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)};
+
+function frame(now){
+ now0=now;if(!t0)t0=last=now;if(!go)t0=now;
+ const t=(now-t0)/1000,dt=Math.min((now-last)/1000,.05);last=now;
+ const u=t-12,walk=Math.min(t/19,1),turn=ease(u-7),sit=ease(u-7.8),going=walk<1;
+ [boy,girl].forEach((p,i)=>{
+  p.g.position.set(mix(-9,0,walk)+(i?.5:-.5)*turn,0,mix(1,0,turn)+(i?-.45:.45)*(1-turn)-.05*sit);
+  p.g.rotation.y=mix(Math.PI/2,Math.PI,turn);
+  const s=going?Math.sin(t*4+i*2)*.42:0;
+  p.hips.position.y=mix(1.05+(going?Math.abs(Math.cos(t*4+i*2))*.05:0),.72,sit);
+  p.legs.forEach(([th,kn],j)=>{th.rotation.x=mix(j?s:-s,-1.5,sit);kn.rotation.x=mix(Math.max(0,j?-s:s),1.45,sit)});
+  p.arms.forEach((a,j)=>a.rotation.x=mix(j?-s:s,-.45,sit));
+  p.head.rotation.y=(i?-1:1)*.5*(1-turn)+(i?1:-1)*.7*sit*(u<22?1:.15);p.head.rotation.x=u>22?-.3:0;
+ });
+ const c=ease((u-6)/4),f=Math.max(1,.9/cam.aspect);
+ const ang=mix(-.25,.3,c)+yaw,el=mix(.2,.16,c)+pitch,dist=mix(8,7.5,c)*f,tx=boy.g.position.x+.5;
+ const up=ease((u-22)/3),ty=mix(1.2,4.5,up);
+ cam.position.set(tx+Math.sin(ang)*Math.cos(el)*dist,1.5+Math.sin(el)*dist,Math.cos(ang)*Math.cos(el)*dist);
+ cam.lookAt(tx,ty,-3*up);
+ const line=talk.find(l=>t>l[0]&&t<l[0]+3),say=$('say');
+ say.style.display=line?'block':'none';
+ if(line!==said){said=line;if(line){tone(line[1]?880:660,.25,.08);tone(line[1]?1174:880,.3,.06,'sine',.09)}}
+ if(line){const v=(line[1]?girl:boy).head.getWorldPosition(new T.Vector3());v.y+=.45;v.project(cam);
+  say.textContent=line[2];const hw=say.offsetWidth/2+8;
+  say.style.left=Math.max(hw,Math.min(innerWidth-hw,(v.x+1)/2*innerWidth))+'px';say.style.top=(1-v.y)/2*$('c').clientHeight+'px'}
+ if(u>24){if(now>next){burst();next=now+R(350,900)}const k=Math.floor((u-24)/5)%words.length;if(k!==word){word=k;makeWord(words[k])}}
+ if(sky){const a=sky.geometry.attributes.position,e=1-Math.pow(.04,dt);for(let i=0;i<a.array.length;i++)a.array[i]+=(sky.userData[i]-a.array[i])*e;a.needsUpdate=true}
+ flash.intensity*=Math.pow(.1,dt);flies.position.set(Math.sin(t*.4)*.4,Math.sin(t*.9)*.2,0);
+ lan.forEach(o=>{const [x,z,v,d]=o.userData,a=u-24-d;o.visible=a>0;o.position.set(x+Math.sin(a*.6+d)*.8,-10+((a*v)%35),z)});
+ const lean=ease((u-27)/2);girl.hips.rotation.z=-.2*lean;girl.head.rotation.z=-.2*lean;
+ parts=parts.filter(q=>{const a=q.p.geometry.attributes.position;q.v.forEach((v,i)=>{v.y-=3*dt;v.multiplyScalar(1-dt*.9);a.setXYZ(i,a.getX(i)+v.x*dt,a.getY(i)+v.y*dt,a.getZ(i)+v.z*dt)});a.needsUpdate=true;q.l-=dt;q.p.material.opacity=Math.max(0,q.l);
+  if(q.l>0)return true;sc.remove(q.p);q.p.geometry.dispose();q.p.material.dispose();return false});
+ if(u>34&&$('letter').style.display!=='block')$('open').style.display='block';
+ rn.render(sc,cam);requestAnimationFrame(frame);
+}
+$('open').onclick=()=>{$('letter').style.display='block';$('open').style.display='none'};
+$('close').onclick=()=>$('letter').style.display='none';
+$('again').onclick=()=>{t0=now0;parts.forEach(q=>sc.remove(q.p));parts=[];if(sky){sc.remove(sky);sky=null}word=-1;yaw=pitch=0;$('open').style.display=$('letter').style.display='none'};
+const q=new URLSearchParams(location.search);
+if(q.get('to'))$('to').textContent='Dear '+q.get('to')+',';
+if(q.get('from'))$('from').textContent=' With love, '+q.get('from');
+document.fonts&&document.fonts.load("700 80px 'Noto Sans Telugu'",'నూతన');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
